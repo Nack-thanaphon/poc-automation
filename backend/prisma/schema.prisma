@@ -1,0 +1,122 @@
+// POC Automation — Prisma Schema
+// FDA Document Download Automation System
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model PocUser {
+  id         Int       @id @default(autoincrement())
+  fullName   String?   @map("full_name")
+  role       String?
+  department String?
+  createdBy  Int?      @map("created_by")
+  updatedBy  Int?      @map("updated_by")
+  deletedBy  Int?      @map("deleted_by")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+  deletedAt  DateTime? @map("deleted_at")
+
+  jobs          PocJob[]
+  logs          PocLog[]
+  files         PocFile[]
+  notifications PocNotification[]
+
+  @@map("poc_users")
+}
+
+model PocServiceType {
+  id        Int      @id @default(autoincrement())
+  name      String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  notifications PocNotification[]
+
+  @@map("poc_services_type")
+}
+
+model PocJob {
+  id        Int       @id @default(autoincrement())
+  jobTypeId Int?      @map("job_type_id")
+  status    String?
+  note      String?
+  createdBy Int?      @map("created_by")
+  updatedBy Int?      @map("updated_by")
+  deletedBy Int?      @map("deleted_by")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  user          PocUser?          @relation(fields: [createdBy], references: [id])
+  logs          PocLog[]
+  files         PocFile[]
+  notifications PocNotification[]
+
+  @@map("poc_jobs")
+}
+
+model PocLog {
+  id        Int       @id @default(autoincrement())
+  jobId     Int?      @map("job_id")
+  userId    Int?      @map("user_id")
+  logsType  String?   @map("logs_type")
+  action    String?
+  createdBy Int?      @map("created_by")
+  updatedBy Int?      @map("updated_by")
+  deletedBy Int?      @map("deleted_by")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  job  PocJob?  @relation(fields: [jobId], references: [id])
+  user PocUser? @relation(fields: [userId], references: [id])
+
+  @@map("poc_logs")
+}
+
+model PocFile {
+  id        Int       @id @default(autoincrement())
+  jobId     Int?      @map("job_id")
+  userId    Int?      @map("user_id")
+  name      String?
+  fileName  String?   @map("file_name")
+  typeFile  String?   @map("type_file")
+  pathUrl   String?   @map("path_url")
+  createdBy Int?      @map("created_by")
+  updatedBy Int?      @map("updated_by")
+  deletedBy Int?      @map("deleted_by")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  job  PocJob?  @relation(fields: [jobId], references: [id])
+  user PocUser? @relation(fields: [userId], references: [id])
+
+  @@map("poc_files")
+}
+
+model PocNotification {
+  id        Int       @id @default(autoincrement())
+  jobId     Int?      @map("job_id")
+  userId    Int?      @map("user_id")
+  serviceId Int?      @map("service_id")
+  message   String?
+  status    String?
+  createdBy Int?      @map("created_by")
+  updatedBy Int?      @map("updated_by")
+  deletedBy Int?      @map("deleted_by")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  job         PocJob?         @relation(fields: [jobId], references: [id])
+  user        PocUser?        @relation(fields: [userId], references: [id])
+  serviceType PocServiceType? @relation(fields: [serviceId], references: [id])
+
+  @@map("poc_notifications")
+}
