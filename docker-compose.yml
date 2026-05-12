@@ -1,4 +1,4 @@
-# POC Automation — Development Services
+# POC Automation — Services
 
 services:
   frontend:
@@ -6,6 +6,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       target: development
+    image: poc-automation-frontend:latest
     container_name: poc-frontend
     env_file:
       - .env
@@ -27,6 +28,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile
       target: development
+    image: poc-automation-backend:latest
     container_name: poc-backend
     volumes:
       - ./backend/src:/app/src

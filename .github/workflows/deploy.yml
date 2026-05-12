@@ -1,0 +1,78 @@
+name: Deploy to Host
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Execute Deployment via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          port: ${{ secrets.SERVER_PORT || 22 }}
+          script: |
+            set -e
+            
+            PROJECT_PATH="${{ secrets.PROJECT_PATH }}"
+            cd $PROJECT_PATH
+            
+            # 1. Pull Latest Code
+            echo "Pulling latest code..."
+            git pull origin main
+            
+            # 2. Get Short SHA for tagging
+            COMMIT_SHA=$(git rev-parse --short HEAD)
+            echo "Deploying commit: $COMMIT_SHA"
+            
+            # 3. Build Images (It will be tagged as :latest by docker-compose)
+            echo "Building Docker images..."
+            docker-compose -f docker-compose.yml build
+            
+            # 4. Tag the built images with the Commit SHA for rollback purposes
+            echo "Tagging images with version: $COMMIT_SHA"
+            docker tag poc-automation-frontend:latest poc-automation-frontend:$COMMIT_SHA
+            docker tag poc-automation-backend:latest poc-automation-backend:$COMMIT_SHA
+            
+            # 5. Start / Restart Containers
+            echo "Starting containers..."
+            docker-compose -f docker-compose.yml up -d
+            
+            # 6. Cleanup old images (Keep only the 3 most recent versions + latest)
+            echo "Cleaning up old images..."
+            
+            # Function to keep latest + 3 newest tagged images, and delete the rest
+            cleanup_images() {
+              local IMAGE_NAME=$1
+              
+              # Get all tags for the image except 'latest', sorted by creation time (newest first)
+              # Then get everything starting from the 4th line (keeping top 3)
+              OLD_TAGS=$(docker images --format '{{.Repository}}:{{.Tag}} {{.CreatedAt}}' | \
+                grep "^$IMAGE_NAME:" | grep -v ':latest' | \
+                sort -rk 2 | tail -n +4 | awk '{print $1}')
+              
+              if [ -n "$OLD_TAGS" ]; then
+                echo "Removing old versions of $IMAGE_NAME:"
+                echo "$OLD_TAGS"
+                docker rmi $OLD_TAGS || true
+              else
+                echo "No old images to clean up for $IMAGE_NAME."
+              fi
+            }
+            
+            cleanup_images "poc-automation-frontend"
+            cleanup_images "poc-automation-backend"
+            
+            # Optional: prune dangling unused images
+            docker image prune -f
+            
+            echo "Deployment and Cleanup Complete!"
